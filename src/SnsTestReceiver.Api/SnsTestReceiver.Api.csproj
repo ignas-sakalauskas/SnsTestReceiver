@@ -8,8 +8,8 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="AWSSDK.Extensions.NETCore.Setup" Version="4.1.100" />
-		<PackageReference Include="AWSSDK.SQS" Version="4.1.100" />
+		<PackageReference Include="AWSSDK.Extensions.NETCore.Setup" Version="4.1.100.1" />
+		<PackageReference Include="AWSSDK.SQS" Version="4.1.100.1" />
 	</ItemGroup>
 
 	<ItemGroup>
