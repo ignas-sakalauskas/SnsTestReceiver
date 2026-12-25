@@ -8,9 +8,9 @@
 
 	<ItemGroup>
 		<PackageReference Include="AutoFixture.Xunit2" Version="4.18.1" />
-		<PackageReference Include="FluentAssertions" Version="8.11.0" />
-		<PackageReference Include="AWSSDK.Extensions.NETCore.Setup" Version="4.1.100" />
-        <PackageReference Include="AWSSDK.SimpleNotificationService" Version="4.1.100" />
+		<PackageReference Include="FluentAssertions" Version="8.12.1" />
+		<PackageReference Include="AWSSDK.Extensions.NETCore.Setup" Version="4.1.100.1" />
+        <PackageReference Include="AWSSDK.SimpleNotificationService" Version="4.1.100.1" />
 		<PackageReference Include="Microsoft.Extensions.Configuration.FileExtensions" Version="10.0.16" />
 		<PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.16" />
 		<PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
