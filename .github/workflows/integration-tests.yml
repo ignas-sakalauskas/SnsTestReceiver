@@ -40,8 +40,8 @@ jobs:
           docker compose -f docker-compose.api.yml logs localstack
           exit 1
 
-      - name: Run API integration tests
-        run: dotnet test test/SnsTestReceiver.Api.Tests/SnsTestReceiver.Api.Tests.csproj --filter "FullyQualifiedName~SnsTestReceiver.Api.Tests.IntegrationTests"
+      - name: Run API tests
+        run: dotnet test test/SnsTestReceiver.Api.Tests/SnsTestReceiver.Api.Tests.csproj
 
       - name: Stop LocalStack
         if: always()
