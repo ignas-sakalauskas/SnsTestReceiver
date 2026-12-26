@@ -1,0 +1,100 @@
+name: Integration tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  api-integration-tests:
+    name: API integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      AWS_ACCESS_KEY_ID: xx
+      AWS_SECRET_ACCESS_KEY: xx
+      AWS_DEFAULT_REGION: eu-west-1
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Start LocalStack
+        run: docker compose -f docker-compose.api.yml up -d
+
+      - name: Wait for LocalStack
+        run: |
+          for attempt in {1..60}; do
+            if docker compose -f docker-compose.api.yml exec -T localstack awslocal sns list-topics | grep -q test-notifications; then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          docker compose -f docker-compose.api.yml logs localstack
+          exit 1
+
+      - name: Run API tests
+        run: dotnet test test/SnsTestReceiver.Api.Tests/SnsTestReceiver.Api.Tests.csproj
+
+      - name: Stop LocalStack
+        if: always()
+        run: docker compose -f docker-compose.api.yml down --volumes --remove-orphans
+
+  sdk-integration-tests:
+    name: SDK integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      AWS_ACCESS_KEY_ID: xx
+      AWS_SECRET_ACCESS_KEY: xx
+      AWS_DEFAULT_REGION: eu-west-1
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Start LocalStack and API
+        run: docker compose -f docker-compose.sdk.yml up -d --build
+
+      - name: Wait for LocalStack and API
+        run: |
+          for attempt in {1..60}; do
+            localstack_ready=false
+            api_ready=false
+
+            if docker compose -f docker-compose.sdk.yml exec -T localstack awslocal sns list-topics | grep -q test-notifications; then
+              localstack_ready=true
+            fi
+
+            if curl --fail --silent http://localhost:5000/sns-test-receiver/_system/ping | grep -q pong; then
+              api_ready=true
+            fi
+
+            if [[ "$localstack_ready" == true && "$api_ready" == true ]]; then
+              exit 0
+            fi
+
+            sleep 2
+          done
+
+          docker compose -f docker-compose.sdk.yml logs
+          exit 1
+
+      - name: Run SDK integration tests
+        run: dotnet test test/SnsTestReceiver.Sdk.Tests/SnsTestReceiver.Sdk.Tests.csproj --filter "FullyQualifiedName~SnsTestReceiver.Sdk.Tests.IntegrationTests"
+
+      - name: Stop LocalStack and API
+        if: always()
+        run: docker compose -f docker-compose.sdk.yml down --volumes --remove-orphans
