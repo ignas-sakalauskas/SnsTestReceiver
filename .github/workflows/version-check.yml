@@ -1,0 +1,77 @@
+name: Version Check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  version-check:
+    name: Version Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Check PR version
+        run: |
+          python3 - <<'PY'
+          import re
+          import subprocess
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          project = "src/SnsTestReceiver.Sdk/SnsTestReceiver.Sdk.csproj"
+
+          def read_properties(contents):
+              root = ET.fromstring(contents)
+              properties = root.find("PropertyGroup")
+              if properties is None:
+                  raise SystemExit(f"Could not read properties from {project}")
+              values = {
+                  name: properties.findtext(name)
+                  for name in ("Version", "AssemblyVersion", "FileVersion")
+              }
+              if any(not value or not value.strip() for value in values.values()):
+                  raise SystemExit(f"Missing version property in {project}")
+              return {name: value.strip() for name, value in values.items()}
+
+          def parse_version(value):
+              if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", value):
+                  raise SystemExit(
+                      f"Expected a stable major.minor.patch version, got {value}."
+                  )
+              return tuple(int(part) for part in value.split("."))
+
+          base_contents = subprocess.run(
+              ["git", "show", f"origin/main:{project}"],
+              check=True,
+              capture_output=True,
+              text=True,
+          ).stdout
+          main = read_properties(base_contents)
+          pr = read_properties(Path(project).read_text())
+
+          if parse_version(pr["Version"]) <= parse_version(main["Version"]):
+              raise SystemExit(
+                  f"PR Version {pr['Version']} must be greater than main "
+                  f"Version {main['Version']}."
+              )
+
+          expected_binary_version = f"{pr['Version']}.0"
+          for name in ("AssemblyVersion", "FileVersion"):
+              if pr[name] != expected_binary_version:
+                  raise SystemExit(
+                      f"{name} must be {expected_binary_version} to match "
+                      f"Version {pr['Version']}; found {pr[name]}."
+                  )
+
+          print(
+              f"PR version {pr['Version']} is greater than main "
+              f"version {main['Version']}; binary versions match."
+          )
+          PY
