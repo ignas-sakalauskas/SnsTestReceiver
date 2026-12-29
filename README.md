@@ -35,7 +35,7 @@ dotnet add package SnsTestReceiver.Sdk
 See `example` folder.
 
 ## Publishing
-When a commit is pushed to `main`, GitHub Actions publishes the SDK version set in `src/SnsTestReceiver.Sdk/SnsTestReceiver.Sdk.csproj` to NuGet and builds/pushes a multi-platform Docker image tagged `latest` and with that version's major number. A pull-request workflow requires the SDK version to increase from `main` and checks that the assembly and file versions match it.
+When a commit is pushed to `main`, GitHub Actions publishes the SDK version set in `src/SnsTestReceiver.Sdk/SnsTestReceiver.Sdk.csproj` to NuGet, builds/pushes a multi-platform Docker image tagged `latest` and with that version's major number, and creates a GitHub Release with generated notes. A pull-request workflow requires the SDK version to increase from `main` and checks that the assembly and file versions match it.
 
 Configure these repository Actions secrets before enabling publishing:
 - `NUGET_API_KEY`: an API key for publishing packages to NuGet.org.
