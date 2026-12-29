@@ -78,9 +78,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          if gh release view "$VERSION" >/dev/null 2>&1; then
-            echo "Release $VERSION already exists; skipping."
-          else
-            gh release create "$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
-          fi
+        run: gh release create "$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --generate-notes

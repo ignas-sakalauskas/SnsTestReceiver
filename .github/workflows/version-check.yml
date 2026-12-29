@@ -25,19 +25,19 @@ jobs:
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
-          project = "src/SnsTestReceiver.Sdk/SnsTestReceiver.Sdk.csproj"
+          version_props = "Directory.Build.props"
 
           def read_properties(contents):
               root = ET.fromstring(contents)
               properties = root.find("PropertyGroup")
               if properties is None:
-                  raise SystemExit(f"Could not read properties from {project}")
+                  raise SystemExit(f"Could not read version properties from {version_props}")
               values = {
                   name: properties.findtext(name)
                   for name in ("Version", "AssemblyVersion", "FileVersion")
               }
               if any(not value or not value.strip() for value in values.values()):
-                  raise SystemExit(f"Missing version property in {project}")
+                  raise SystemExit(f"Missing version property in {version_props}")
               return {name: value.strip() for name, value in values.items()}
 
           def parse_version(value):
@@ -47,31 +47,38 @@ jobs:
                   )
               return tuple(int(part) for part in value.split("."))
 
-          base_contents = subprocess.run(
-              ["git", "show", f"origin/main:{project}"],
+          pr = read_properties(Path(version_props).read_text())
+
+          if pr["AssemblyVersion"] != "$(Version).0":
+              raise SystemExit(
+                  "AssemblyVersion must be derived from Version in Directory.Build.props."
+              )
+          if pr["FileVersion"] != "$(Version).0":
+              raise SystemExit(
+                  "FileVersion must be derived from Version in Directory.Build.props."
+              )
+
+          release_tags = subprocess.run(
+              ["git", "tag", "--list"],
               check=True,
               capture_output=True,
               text=True,
-          ).stdout
-          main = read_properties(base_contents)
-          pr = read_properties(Path(project).read_text())
+          ).stdout.splitlines()
+          release_versions = [
+              tag for tag in release_tags
+              if re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", tag)
+          ]
+          if not release_versions:
+              raise SystemExit("Could not find a semantic-version release tag.")
 
-          if parse_version(pr["Version"]) <= parse_version(main["Version"]):
+          latest_release = max(release_versions, key=parse_version)
+          main_version = parse_version(latest_release)
+          pr_version = parse_version(pr["Version"])
+
+          if pr_version <= main_version:
               raise SystemExit(
-                  f"PR Version {pr['Version']} must be greater than main "
-                  f"Version {main['Version']}."
+                  f"PR Version {pr['Version']} must be greater than the latest "
+                  f"release {latest_release}."
               )
-
-          expected_binary_version = f"{pr['Version']}.0"
-          for name in ("AssemblyVersion", "FileVersion"):
-              if pr[name] != expected_binary_version:
-                  raise SystemExit(
-                      f"{name} must be {expected_binary_version} to match "
-                      f"Version {pr['Version']}; found {pr[name]}."
-                  )
-
-          print(
-              f"PR version {pr['Version']} is greater than main "
-              f"version {main['Version']}; binary versions match."
-          )
+          print(f"PR version {pr['Version']} is greater than latest release {latest_release}.")
           PY
