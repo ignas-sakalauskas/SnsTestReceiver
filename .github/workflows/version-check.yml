@@ -3,8 +3,6 @@ name: Version Check
 on:
   pull_request:
     branches: [main]
-    paths:
-      - src/SnsTestReceiver.Sdk/SnsTestReceiver.Sdk.csproj
 
 permissions:
   contents: read
@@ -27,19 +25,20 @@ jobs:
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
-          project = "src/SnsTestReceiver.Sdk/SnsTestReceiver.Sdk.csproj"
+          version_props = "Directory.Build.props"
+          legacy_project = "src/SnsTestReceiver.Sdk/SnsTestReceiver.Sdk.csproj"
 
           def read_properties(contents):
               root = ET.fromstring(contents)
               properties = root.find("PropertyGroup")
               if properties is None:
-                  raise SystemExit(f"Could not read properties from {project}")
+                  raise SystemExit(f"Could not read version properties from {version_props}")
               values = {
                   name: properties.findtext(name)
                   for name in ("Version", "AssemblyVersion", "FileVersion")
               }
               if any(not value or not value.strip() for value in values.values()):
-                  raise SystemExit(f"Missing version property in {project}")
+                  raise SystemExit(f"Missing version property in {version_props}")
               return {name: value.strip() for name, value in values.items()}
 
           def parse_version(value):
@@ -50,30 +49,56 @@ jobs:
               return tuple(int(part) for part in value.split("."))
 
           base_contents = subprocess.run(
-              ["git", "show", f"origin/main:{project}"],
+              ["git", "show", f"origin/main:{version_props}"],
+              check=False,
+              capture_output=True,
+              text=True,
+          )
+          if base_contents.returncode != 0:
+              base_contents = subprocess.run(
+                  ["git", "show", f"origin/main:{legacy_project}"],
+                  check=True,
+                  capture_output=True,
+                  text=True,
+              )
+          main = read_properties(base_contents.stdout)
+          pr = read_properties(Path(version_props).read_text())
+
+          if pr["AssemblyVersion"] != "$(Version).0":
+              raise SystemExit(
+                  "AssemblyVersion must be derived from Version in Directory.Build.props."
+              )
+          if pr["FileVersion"] != "$(Version).0":
+              raise SystemExit(
+                  "FileVersion must be derived from Version in Directory.Build.props."
+              )
+
+          changed_files = subprocess.run(
+              ["git", "diff", "--name-only", "origin/main...HEAD"],
               check=True,
               capture_output=True,
               text=True,
-          ).stdout
-          main = read_properties(base_contents)
-          pr = read_properties(Path(project).read_text())
+          ).stdout.splitlines()
+          product_code_changed = any(
+              path.startswith(("src/SnsTestReceiver.Sdk/", "src/SnsTestReceiver.Api/"))
+              and path.endswith(".cs")
+              for path in changed_files
+          )
+          main_version = parse_version(main["Version"])
+          pr_version = parse_version(pr["Version"])
 
-          if parse_version(pr["Version"]) <= parse_version(main["Version"]):
+          if pr_version < main_version:
               raise SystemExit(
-                  f"PR Version {pr['Version']} must be greater than main "
+                  f"PR Version {pr['Version']} must not be lower than main "
                   f"Version {main['Version']}."
               )
-
-          expected_binary_version = f"{pr['Version']}.0"
-          for name in ("AssemblyVersion", "FileVersion"):
-              if pr[name] != expected_binary_version:
-                  raise SystemExit(
-                      f"{name} must be {expected_binary_version} to match "
-                      f"Version {pr['Version']}; found {pr[name]}."
-                  )
-
-          print(
-              f"PR version {pr['Version']} is greater than main "
-              f"version {main['Version']}; binary versions match."
-          )
+          if product_code_changed and pr_version == main_version:
+              raise SystemExit(
+                  f"SDK/API C# source changed; bump Version above main "
+                  f"({main['Version']}) in Directory.Build.props."
+              )
+          if pr_version > main_version:
+              print(f"Version increased from {main['Version']} to {pr['Version']}.")
+          else:
+              print("Version is unchanged and no SDK/API C# source changed.")
           PY

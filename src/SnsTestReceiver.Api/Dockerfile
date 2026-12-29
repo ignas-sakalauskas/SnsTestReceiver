@@ -3,9 +3,10 @@
 ARG TARGETARCH
 
 # copy and publish app and libraries
+COPY Directory.Build.props ./
 COPY ./src/ ./src/
 WORKDIR ./src/SnsTestReceiver.Api/
-RUN VERSION="$(dotnet msbuild ../SnsTestReceiver.Sdk/SnsTestReceiver.Sdk.csproj -getProperty:Version)" \
+RUN VERSION="$(dotnet msbuild SnsTestReceiver.Api.csproj -getProperty:Version)" \
     && dotnet publish --arch "$TARGETARCH" --output /app /p:Version="$VERSION"
 
 # final image
