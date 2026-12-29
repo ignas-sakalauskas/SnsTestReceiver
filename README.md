@@ -34,19 +34,6 @@ dotnet add package SnsTestReceiver.Sdk
 ## Examples
 See `example` folder.
 
-## Publishing (repository maintainers)
-This section is only for maintainers configuring this repository's release workflow. Users of the SDK or Docker image do not need to configure NuGet Trusted Publishing, Docker Hub authentication, or GitHub Actions secrets.
-
-When a commit is pushed to `main`, GitHub Actions publishes the SDK version set in `src/SnsTestReceiver.Sdk/SnsTestReceiver.Sdk.csproj` to NuGet, builds/pushes a multi-platform Docker image tagged `latest` and with that version's major number, and creates a GitHub Release with generated notes. A pull-request workflow requires the SDK version to increase from `main` and checks that the assembly and file versions match it.
-
-For repository maintainers setting up publishing:
-- Configure NuGet Trusted Publishing on nuget.org for repository owner `ignas-sakalauskas`, repository `SnsTestReceiver`, and workflow file `publish.yml`. Leave the environment unset. Add the NuGet profile username (not email) as the repository Actions secret `NUGET_USER`.
-- Add these repository Actions secrets for Docker Hub publishing:
-  - `DOCKERHUB_USERNAME`: the Docker Hub account that owns `ignassakalauskas/sns-test-receiver`.
-  - `DOCKERHUB_TOKEN`: a Docker Hub access token for that account.
-
-The Docker Hub credentials are used only by GitHub Actions to publish images; they are not needed to pull or run the public image.
-
 ## Notes
 - If you use a different programming language, you can still use the `SnsTestReceiver`, however you need to write your own SDK.
 
