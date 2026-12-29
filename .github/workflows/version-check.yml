@@ -26,7 +26,6 @@ jobs:
           from pathlib import Path
 
           version_props = "Directory.Build.props"
-          legacy_project = "src/SnsTestReceiver.Sdk/SnsTestReceiver.Sdk.csproj"
 
           def read_properties(contents):
               root = ET.fromstring(contents)
@@ -48,20 +47,6 @@ jobs:
                   )
               return tuple(int(part) for part in value.split("."))
 
-          base_contents = subprocess.run(
-              ["git", "show", f"origin/main:{version_props}"],
-              check=False,
-              capture_output=True,
-              text=True,
-          )
-          if base_contents.returncode != 0:
-              base_contents = subprocess.run(
-                  ["git", "show", f"origin/main:{legacy_project}"],
-                  check=True,
-                  capture_output=True,
-                  text=True,
-              )
-          main = read_properties(base_contents.stdout)
           pr = read_properties(Path(version_props).read_text())
 
           if pr["AssemblyVersion"] != "$(Version).0":
@@ -73,13 +58,27 @@ jobs:
                   "FileVersion must be derived from Version in Directory.Build.props."
               )
 
-          main_version = parse_version(main["Version"])
+          release_tags = subprocess.run(
+              ["git", "tag", "--list"],
+              check=True,
+              capture_output=True,
+              text=True,
+          ).stdout.splitlines()
+          release_versions = [
+              tag for tag in release_tags
+              if re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", tag)
+          ]
+          if not release_versions:
+              raise SystemExit("Could not find a semantic-version release tag.")
+
+          latest_release = max(release_versions, key=parse_version)
+          main_version = parse_version(latest_release)
           pr_version = parse_version(pr["Version"])
 
           if pr_version <= main_version:
               raise SystemExit(
-                  f"PR Version {pr['Version']} must be greater than main "
-                  f"Version {main['Version']}."
+                  f"PR Version {pr['Version']} must be greater than the latest "
+                  f"release {latest_release}."
               )
-          print(f"PR version {pr['Version']} is greater than main version {main['Version']}.")
+          print(f"PR version {pr['Version']} is greater than latest release {latest_release}.")
           PY

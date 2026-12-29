@@ -31,8 +31,12 @@ jobs:
         with:
           languages: ${{ matrix.language }}
 
-      - name: Autobuild
-        uses: github/codeql-action/autobuild@v4
+      - name: Build
+        run: |
+          dotnet build src/SnsTestReceiver.Sdk/SnsTestReceiver.Sdk.csproj
+          dotnet build src/SnsTestReceiver.Api/SnsTestReceiver.Api.csproj
+          dotnet build test/SnsTestReceiver.Sdk.Tests/SnsTestReceiver.Sdk.Tests.csproj
+          dotnet build test/SnsTestReceiver.Api.Tests/SnsTestReceiver.Api.Tests.csproj
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4
